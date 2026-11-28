@@ -699,13 +699,21 @@ class AlphaCleaning(Node):
             f'x=[{x_min:.2f}, {x_max:.2f}], y=[{y_min:.2f}, {y_max:.2f}]...'
         )
         self.active_dirt.clear()
+        # Remove leftovers from an earlier run FIRST and wait for Gazebo to answer.
+        # Sent together with the spawns, a removal could land after its spawn and
+        # delete the fresh dirt (it was invisible while the robot cleaned).
+        pending = []
+        for idx in range(1, len(dirt_coords) + 1):
+            del_req = DeleteEntity.Request()
+            del_req.entity.name = f'alpha_dirt_{idx}'
+            del_req.entity.type = Entity.MODEL
+            pending.append(self.delete_client.call_async(del_req))
+        wait_end = time.time() + 3.0
+        while rclpy.ok() and time.time() < wait_end and not all(f.done() for f in pending):
+            rclpy.spin_once(self, timeout_sec=0.05)
+
         for idx, (dx, dy) in enumerate(dirt_coords, start=1):
             name = f'alpha_dirt_{idx}'
-            del_req = DeleteEntity.Request()
-            del_req.entity.name = name
-            del_req.entity.type = Entity.MODEL
-            self.delete_client.call_async(del_req)
-
             req = SpawnEntity.Request()
             req.entity_factory.name = name
             req.entity_factory.allow_renaming = False
