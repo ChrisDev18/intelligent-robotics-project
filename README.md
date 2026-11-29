@@ -1,172 +1,44 @@
-# Robot Simulation with ROS 2 Jazzy + Gazebo Harmonic 
+# Intelligent Robotics Project — Autonomous Multi-Room Mobile Manipulator
 
-A modular **ROS 2** and **Gazebo Harmonic** simulation project featuring a **TurtleBot3 Manipulation** robot (a differential-drive **TurtleBot3 Waffle Pi** base with an **OpenManipulator-X** 4-DOF arm and parallel-jaw gripper) equipped with a 2D GPU LiDAR, IMU, and an RGB-D camera. This environment is designed to support intelligent robotics tasks such as SLAM map generation, autonomous navigation, vacuum cleaning, and object pick-up.
+A **ROS 2 Jazzy** and **Gazebo Harmonic** simulation of a **TurtleBot3 Manipulation** robot (a differential-drive **TurtleBot3 Waffle Pi** base with a 4-DOF **OpenManipulator-X** arm, parallel-jaw gripper, 2D GPU LiDAR, IMU, front RGB-D camera, and an under-chassis vacuum pad) that autonomously explores an unknown multi-room house, avoids walking pedestrians in real time, cleans **Room Alpha**, and performs object pick-and-place in **Room Beta**.
 
+> For original project objectives and background, see [docs/Project Proposal.md](docs/Project%20Proposal.md).
 
-## 1. File Structure and Purpose
+---
 
-```text
-.gitignore                        # Version control ignore rules for build, log, and cache artifacts
-README.md                         # Complete project documentation and guide
-docs/                             # Additional project guides and documentation
-src/
-├── turtlebot3_manipulation/      # Cloned ROBOTIS TurtleBot3 Manipulation packages (jazzy branch, gitignored)
-│
-└── robot_bringup/                # Unified ROS 2 ament_python package
-    ├── config/
-    │   ├── bridge_params.yaml    # Maps Gazebo transport topics/services to ROS 2
-    │   ├── ros2_controllers.yaml # Configuration parameters for ros2_control arm & gripper controllers
-    │   └── slam_toolbox.yaml     # Online async SLAM Toolbox parameters for the home world
-    │
-    ├── launch/
-    │   ├── explore.launch.py     # Live SLAM + Nav2 + autonomous frontier exploration
-    │   ├── nav.launch.py         # Nav2 + AMCL navigation on a saved map
-    │   ├── robot_in_home.launch.py # Spawn TurtleBot3 Manipulation in home world (humans/no_humans/tasks)
-    │   ├── simulation.launch.py  # Core Gazebo Harmonic, URDF, controllers, and ROS 2 bridge
-    │   ├── slam.launch.py        # Manual SLAM mapping + RViz
-    │   └── world.launch.py       # Standalone home world + /clock bridge
-    │
-    ├── maps/                     # Saved SLAM occupancy maps (home_map.*, explored_map.*)
-    │
-    ├── resource/
-    │   └── robot_bringup         # ament index package resource marker
-    │
-    ├── robot_bringup/            # Inner Python module directory (all ROS 2 console_scripts)
-    │   ├── __init__.py           # Python package marker
-    │   ├── alpha_cleaning.py     # Phase C: Room Alpha vacuum cleaning task node
-    │   ├── beta_pick_place.py    # Phase D: Room Beta object pick-and-place task node
-    │   ├── doorway_navigator.py  # Room floor-color discovery + Nav2 doorway handoff controller
-    │   ├── frontier_explorer.py  # Autonomous SLAM frontier exploration (/exploration_done, /exploration_pause)
-    │   ├── save_map.py           # Live /map saver node (.pgm + .yaml)
-    │   ├── test_robot.py         # Full sensor, base, arm & gripper verification node
-    │   └── vacuum_demo.py        # Standalone vacuum cleaner & dirt-hoovering demo
-    │
-    ├── rviz/
-    │   └── slam.rviz             # RViz2 layout for SLAM mapping
-    │
-    ├── test/                     # Standard ament_python template linter tests
-    │
-    ├── tools/                    # Offline non-ROS CLI scripts
-    │   ├── generate_world.py     # Generates worlds/home.sdf & worlds/home_no_humans.sdf
-    │   ├── make_task_world.py    # Generates worlds/home_tasks.sdf from home_no_humans.sdf
-    │   ├── summarize_alpha_eval.py # Aggregates Alpha cleaning evaluation CSV logs
-    │   └── summarize_beta_eval.py  # Aggregates Beta pick-and-place evaluation CSV logs
-    │
-    ├── urdf/
-    │   ├── turtlebot3_manipulation.urdf.xacro         # Master URDF/Xacro combining Waffle Pi, OpenManipulator-X, RGB-D camera & vacuum pad
-    │   ├── turtlebot3_manipulation_gz.xacro           # Gazebo Harmonic friction, sensors (LiDAR, RGB-D, IMU), DetachableJoint & plugins
-    │   └── turtlebot3_manipulation.ros2_control.xacro # gz_ros2_control hardware interfaces for arm and gripper joints
-    │
-    ├── worlds/                   # Generated Gazebo Harmonic SDF worlds
-    │   ├── home.sdf              # Hall + Room Alpha + Room Beta with furniture & 3 walking humans
-    │   ├── home_no_humans.sdf    # Same world without humans (used for SLAM mapping)
-    │   └── home_tasks.sdf        # Stripped-down walls/floors + Beta cube practice world
-    │
-    ├── LICENSE                   # Apache-2.0 license
-    ├── package.xml               # ROS 2 package manifest & complete audited dependencies
-    ├── setup.cfg                 # Configures script installation paths ($base/lib/robot_bringup)
-    └── setup.py                  # Python setuptools install script for share assets and console_scripts
-```
+## 1. System Requirements
 
-Our `robot_bringup` package follows the standard ROS 2 CLI `ament_python` template created with `ros2 pkg create`:
+Developed and tested on **Ubuntu 24.04 LTS (Noble Numbat)** (native Linux or Windows WSL2):
+
+- **ROS 2 Distribution:** ROS 2 Jazzy Jalisco
+- **Simulator:** Gazebo Harmonic (`gz-sim8`)
+- **Python:** Python 3.10+ (Ubuntu 24.04 ships Python 3.12)
+- **External Source Package (cloned into `src/`, gitignored):** `ROBOTIS-GIT/turtlebot3_manipulation` (`jazzy` branch — provides `turtlebot3_manipulation_description` meshes and Xacro macros, which are not distributed via `apt` on Jazzy)
+
+---
+
+## 2. First-Time Setup & Run
+
+Run these steps once to set up a new machine and launch the full autonomous mission.
+
+### Step 1: Install ROS 2 Jazzy & Gazebo Harmonic (skip if `/opt/ros/jazzy` already exists)
 
 ```bash
-ros2 pkg create --build-type ament_python robot_bringup \
-  --license Apache-2.0 \
-  --dependencies \
-    rclpy ament_index_python launch launch_ros python3-numpy \
-    builtin_interfaces std_msgs geometry_msgs sensor_msgs nav_msgs rosgraph_msgs \
-    tf2_msgs tf2_ros trajectory_msgs control_msgs nav2_msgs ros_gz_interfaces \
-    turtlebot3_manipulation_description xacro robot_state_publisher \
-    ros_gz_sim ros_gz_bridge gz_ros2_control controller_manager \
-    ros2_controllers joint_state_broadcaster joint_trajectory_controller gripper_controllers \
-    slam_toolbox nav2_bringup nav2_common nav2_simple_commander \
-    nav2_controller nav2_smoother nav2_planner nav2_behaviors \
-    nav2_velocity_smoother nav2_collision_monitor nav2_bt_navigator \
-    nav2_waypoint_follower nav2_lifecycle_manager nav2_map_server \
-    rviz2 teleop_twist_keyboard
+lsb_release -a          # must be Ubuntu 24.04 (noble)
+sudo apt update && sudo apt install -y software-properties-common curl unzip git
+sudo add-apt-repository -y universe
+
+export ROS_APT_SOURCE_VERSION=$(curl -s https://api.github.com/repos/ros-infrastructure/ros-apt-source/releases/latest \
+  | grep -F "tag_name" | awk -F\" '{print $4}')
+curl -L -o /tmp/ros2-apt-source.deb \
+  "https://github.com/ros-infrastructure/ros-apt-source/releases/download/${ROS_APT_SOURCE_VERSION}/ros2-apt-source_${ROS_APT_SOURCE_VERSION}.$(. /etc/os-release && echo $VERSION_CODENAME)_all.deb"
+sudo dpkg -i /tmp/ros2-apt-source.deb
+
+sudo apt update
+sudo apt install -y ros-jazzy-desktop ros-jazzy-ros-gz python3-colcon-common-extensions
 ```
 
-**Build System:** **`colcon`** (Collection Construct), the standard meta-build tool for ROS 2 workspaces, using symbolic links (`--symlink-install`) so configuration and model files update dynamically without requiring a full rebuild.
-
-
-## 2. High-Level Architecture Overview
-
-Our project requires a single mobile manipulator capable of:
-1. **Mapping & Navigation:** Exploring an unknown multi-room environment using 2D LiDAR + wheel odometry + IMU.
-2. **Room Identification:** Recognising room wall/floor colours (Blue vs. Green) and detecting objects using a front-mounted RGB-D camera.
-3. **Task 1 (Vacuum Cleaning in Room Alpha):** Sweeping the floor with an under-chassis vacuum attachment and hoovering up dirt particles.
-4. **Task 2 (Object Pick-and-Place in Room Beta):** Reaching, grasping, lifting, and relocating objects using a 4-DOF manipulator arm and parallel-jaw gripper.
-
-```mermaid
-flowchart TB
-    subgraph Robot["TurtleBot3 Manipulation Robot (URDF / Xacro)"]
-        Base["TurtleBot3 Waffle Pi Base\n(base_footprint -> base_link)"]
-        Arm["OpenManipulator-X 4-DOF Arm\n(joint1..joint4 + gripper_left/right_joint)"]
-        Sensors["Onboard Sensors\n• 2D GPU LiDAR (base_scan)\n• IMU (imu_link)\n• RGB-D Camera (rgbd_camera_link)"]
-        Vacuum["Task 1 Vacuum Cleaner Pad\n(vacuum_link: 0.16m x 0.16m square under chassis)"]
-        Base --> Arm
-        Base --> Sensors
-        Base --> Vacuum
-    end
-
-    subgraph Gazebo["Gazebo Harmonic Simulation"]
-        DiffDrive["gz-sim-diff-drive-system\n(/cmd_vel, /odom, /tf)"]
-        GzSensors["gz-sim-sensors-system (Ogre2)\n(/scan, /imu, /rgbd_camera/*)"]
-        GzControl["gz_ros2_control Plugin\n(arm_controller & gripper_controller)"]
-        WorldSrv["World Entity Services\n(/world/empty/create & /world/empty/remove)"]
-    end
-
-    subgraph Nodes["ROS 2 Control & Demo Nodes (robot_bringup)"]
-        TestNode["test_robot.py\n(Full Sensor, Base, Arm & Gripper Verification)"]
-        VacDemo["vacuum_demo.py\n(Spawns Dirt Particles & Hoovers Them Under vacuum_link)"]
-        Mission["mission_supervisor.py\n(Phase E: runs Room Alpha & Room Beta tasks)"]
-    end
-
-    Robot <--> Gazebo
-    Gazebo <-->|ros_gz_bridge + controller_manager| Nodes
-```
-
-
-## 3. System Requirements
-
-Before running the project, make sure you have installed Gazebo Harmonic and ROS 2 Jazzy, this project has been developed to work on Ubuntu 24.04 LTS (including WSL2 Ubuntu 24.04):
-
-* **Operating System:** Ubuntu 24.04 (Noble Numbat)
-* **ROS 2 Distribution:** ROS 2 Jazzy Jalisco
-* **Gazebo Harmonic** (native simulator for ROS 2 Jazzy)
-* **Core ROS 2 APT Packages:**
-  * `ros-jazzy-ros-gz`
-  * `ros-jazzy-gz-ros2-control`
-  * `ros-jazzy-ros2-control`
-  * `ros-jazzy-ros2-controllers`
-  * `ros-jazzy-xacro`
-  * `ros-jazzy-robot-state-publisher`
-  * `ros-jazzy-dynamixel-sdk`
-  * `ros-jazzy-turtlebot3-msgs`
-  * `ros-jazzy-slam-toolbox`
-  * `ros-jazzy-navigation2`
-  * `ros-jazzy-nav2-bringup`
-* **Source ROS 2 Package (cloned into `src/`):**
-  * `ROBOTIS-GIT/turtlebot3_manipulation` (`jazzy` branch — provides `turtlebot3_manipulation_description` meshes and xacro macros, which are not distributed as `apt` binaries on Jazzy)
-* **Python Version:** Python 3.10+ (if you have installed the above on Ubuntu, this should already be sorted)
-
-
-## 4. How to Run the Project for the First Time
-
-Follow these steps in your terminal to build and execute the simulation:
-
-### Step 1: Clone project
-
-Clone the project:
-
-```bash
-git clone https://github.com/ChrisDev18/intelligent-robotics-project.git
-```
-
-### Step 2: Install Required ROS 2 Jazzy Packages
-
-Install the required ROS 2 Jazzy simulation and control packages via `apt`:
+### Step 2: Install Project ROS 2 Dependencies
 
 ```bash
 sudo apt update
@@ -181,158 +53,354 @@ sudo apt install -y \
   ros-jazzy-turtlebot3-msgs \
   ros-jazzy-slam-toolbox \
   ros-jazzy-navigation2 \
-  ros-jazzy-nav2-bringup
+  ros-jazzy-nav2-bringup \
+  ros-jazzy-teleop-twist-keyboard
 ```
 
-### Step 3: Clone TurtleBot3 Manipulation Description 
-
-The official ROBOTIS `turtlebot3_manipulation` ROS package cannot be installed with `apt`, so it needs to be cloned directly from its git repo and placed as a ROS pacakge in the project's `src` directory:
+### Step 3: Clone This Repository & `turtlebot3_manipulation`
 
 ```bash
+git clone https://github.com/ChrisDev18/intelligent-robotics-project.git
 cd intelligent-robotics-project
+
+# Official ROBOTIS meshes and URDF macros (not available via apt on Jazzy)
 git clone -b jazzy https://github.com/ROBOTIS-GIT/turtlebot3_manipulation.git src/turtlebot3_manipulation
 ```
 
-### Step 4: Initialise ROS 2
-
-Initialise ROS 2 - this must be done in any terminal you are using (including new ones):
+### Step 4: Build & Source the Workspace
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-```
-
-### Step 5: Build the Workspace
-
-Build the description and bringup packages in the workspace (using symbolic links so configuration changes take effect instantly):
-
-```bash
 colcon build --symlink-install --packages-select turtlebot3_manipulation_description robot_bringup
-```
-
-### Step 6: Source Your Workspace Environment
-
-Initialise your project in your terminal session - this must be done in any terminal you are using (including new ones):
-
-```bash
 source install/setup.bash
 ```
 
-### Step 7: Launch the Simulation
+> Using `--symlink-install` links Python modules, launch files, configs, URDFs, and worlds into `install/`, so edits to existing files take effect immediately without rebuilding.
 
-Start Gazebo Harmonic, spawn the TurtleBot3 Manipulation robot, activate the arm/gripper controllers, and fire up the ROS 2 bridge:
+### Step 5: Launch the Full Autonomous Mission
 
 ```bash
-ros2 launch robot_bringup simulation.launch.py
+# Full mission with walking humans + real-time LiDAR pedestrian avoidance:
+ros2 launch robot_bringup mission.launch.py humans:=true
 ```
 
-> [!NOTE]
-> Wait from 5 to 20 seconds after Gazebo opens to let Ogre/Ogre2 compile the GPU LiDAR/RGB-D shaders. The `arm_controller` and `gripper_controller` will print `Configured and activated` in the terminal once the simulation is ready.
+Or without walking humans:
 
-You should see Gazebo open with an empty world and your TurtleBot3 Waffle Pi with the OpenManipulator-X arm and RGB-D camera spawned inside it.
+```bash
+ros2 launch robot_bringup mission.launch.py
+```
 
-> [!TIP]
-> For more help/information about getting the simulation to start and work properly, check out **[the troubleshooting guide](docs/troubleshooting.md)**.
+**What to expect during startup:**
+- `0–12 s`: Gazebo server starts, robot spawns, `arm_controller` / `gripper_controller` activate, and the Gazebo GUI window opens at ~12 s.
+- `10–30 s`: `slam_toolbox`, Nav2 servers, RViz2, and `lifecycle_manager` start and activate.
+- `~38 s`: `frontier_explorer` starts and the robot begins exploring.
 
+In a **second terminal**, you can watch mission progress live:
 
-### Step 7: Run the demonstrations
-
-**In another terminal**, source ROS 2 and your workspace, and run a demonstration of your choice:
-
-> [!NOTE]
-> With any new terminal, remember to reinitialise ROS 2 and the project via:
->
-> ```bash
-> source /opt/ros/jazzy/setup.bash
-> source install/setup.bash
-> ```
-
-1. **Task 1 Vacuum Cleaner & Dirt Hoovering Demo:**
-   ```bash
-   ros2 run robot_bringup vacuum_demo
-   ```
-   *Spawns 8 brown dirt particles in front of the robot, turns on the vacuum, drives over them, and deletes each particle in Gazebo as the blue square vacuum pad passes over it.*
-
-2. **Full Robot Sensor, Base, Arm & Gripper Test:**
-   ```bash
-   ros2 run robot_bringup test_robot
-   ```
-   *Drives the base forward/backward, rotates left/right, moves the 4-DOF OpenManipulator-X arm through a reach-and-lift sequence, opens/closes the gripper, and prints a `[OK]` checklist for all 6 sensors.*
-
-3. **Run SLAM visualisation**
-   ```bash
-   ros2 launch slam_toolbox online_async_launch.py use_sim_time:=true
-   ```
-   *Not yet properly implemented or tested*
-
-
-## 5. Runtime Artifacts & Generated Files
-
-When you run `colcon build` and launch the project for the first time, ROS 2 and Gazebo generate several directories and runtime files outside the `src` directory:
-
-* **`build/` (Workspace Root):** Contains intermediate build files, CMake/colcon cache logs, and Python egg-info metadata generated during compilation.
-* **`install/` (Workspace Root):** The destination where built packages, symbolic links, share paths, and executables are deployed.
-* **`log/` (Workspace Root):** Stores detailed execution logs for every ROS 2 node (`ros2 run`, launch files) and daemon for debugging node lifecycles.
-* **Gazebo Cache (`~/.cache/gazebosim/` & `~/.ignition/`):** Gazebo downloads standard world files (like `empty.sdf`) and caches physics shaders here upon initial launch.
-
+```bash
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+ros2 topic echo /mission_status
+```
 
 ---
 
-## Teammate Task Integration (Room Alpha Cleaning & Room Beta Pick-and-Place)
+## 3. Running on Subsequent Runs
 
-### 1. First-Time Setup & World Generation
-- Generate worlds (furniture/obstacles + humans, no-humans for SLAM, and task practice world):
-  ```bash
-  python3 src/robot_bringup/tools/generate_world.py
-  python3 src/robot_bringup/tools/make_task_world.py
-  ```
-- Source ROS 2 Jazzy: `source /opt/ros/jazzy/setup.bash`
-- Build: `colcon build --symlink-install --packages-select turtlebot3_manipulation_description robot_bringup && source install/setup.bash`
+Every time you open a new terminal to run the project:
 
-### 2. Home World Coordinates
-Origin `(0, 0)` = bottom-left outer corner, `x` east, `y` north (metres).
+1. **(Recommended) Clear any leftover simulation processes** — two simulations running at once cause `/clock` to jump backwards and stall Nav2:
+   ```bash
+   pkill -9 -f "gz sim"; pkill -9 -f "parameter_bridge"; ros2 daemon stop
+   ```
+2. **Source ROS 2 and the workspace:**
+   ```bash
+   cd /path/to/intelligent-robotics-project
+   source /opt/ros/jazzy/setup.bash
+   source install/setup.bash
+   ```
+3. **Run the full mission:**
+   ```bash
+   ros2 launch robot_bringup mission.launch.py humans:=true
+   ```
 
-| Item | World Position |
-|---|---|
-| Door Alpha | `x` 4.0–5.2, `y` 7.0 |
-| Door Beta | `x` 14.8–16.0, `y` 7.0 |
-| Robot spawn | `(19.21, 0.79)`, yaw `1.5708` |
-| Alpha clean zone | centre `(6.79, 9.14)`, `2.29 × 1.57 m` |
-| Beta pick item | `(12.86, 8.21)`, `0.15 m` cube, `0.2 kg` |
-| Beta drop spot | `(18.98, 9.30)` |
+> **When to rebuild:** Only re-run `colcon build --symlink-install --packages-select robot_bringup` if you added new files (launch files, worlds, Python scripts) or changed `setup.py` / `package.xml`.
 
-### 3. ROS 2 Mission Handoff Flags & Topics
-- **Exploration / SLAM Mapping (`frontier_explorer`):**
-  - Subscribes to `/exploration_pause` (`std_msgs/msg/Bool`) to pause/resume exploration
-  - Publishes `True` to `/exploration_done` (`std_msgs/msg/Bool`, `TRANSIENT_LOCAL` QoS) when mapping is complete
-  - Save the live map with `ros2 run robot_bringup save_map src/robot_bringup/maps/explored_map`
-- **Room Alpha (Yellow Floor, Vacuum Cleaning):**
-  - Subscribe to `/room_alpha/ready` (`std_msgs/msg/Bool`, `TRANSIENT_LOCAL` QoS)
-  - Publish `True` to `/room_alpha/done` (`std_msgs/msg/Bool`, `TRANSIENT_LOCAL` QoS) when finished
-  - Controls: `/vacuum/active` (`Bool`), `/cmd_vel` (`Twist`), `navigate_to_pose`, `/world/empty/create` & `/world/empty/remove`
-- **Room Beta (Mint/Green Floor, Pick & Place):**
-  - Subscribe to `/room_beta/ready` (`std_msgs/msg/Bool`, `TRANSIENT_LOCAL` QoS)
-  - Publish `True` to `/room_beta/done` (`std_msgs/msg/Bool`, `TRANSIENT_LOCAL` QoS) when finished
-  - Controls: `/rgbd_camera/image`, `/rgbd_camera/depth_image`, `/arm_controller/joint_trajectory` (`joint1`..`joint4`), `/gripper_controller/gripper_cmd` (`0.018` open / `-0.005` close), `/beta_pick_item/attach` & `/beta_pick_item/detach`
+### `mission.launch.py` Arguments
 
-### 4. Full Mission in One Command (Phase E)
+| Argument | Default | Description |
+| :--- | :--- | :--- |
+| `humans` | `false` | `true` uses `home.sdf` (3 walking humans) and enables real-time LiDAR `pedestrian_guard`; `false` uses `home_no_humans.sdf`. |
+| `gui` | `true` | Start the Gazebo GUI window (`gui:=false` runs Gazebo headless for faster evaluation). |
+| `rviz` | `true` | Start RViz2 showing the live SLAM map, costmaps, and Nav2 plan. |
+| `discover_targets` | `true` | Visually locate the Alpha cleaning zone, Beta cube, and Beta drop spot with RGB-D (`false` uses fallback coordinates). |
+| `interleaved_tasks` | `true` | Pause exploration and run each room task as soon as that room is entered (`false` finishes mapping first, then visits rooms). |
+| `max_attempts` | `2` | Maximum tries per room task (including the first attempt). |
+
+Example headless run with humans:
 ```bash
-ros2 launch robot_bringup mission.launch.py                 # no humans
-ros2 launch robot_bringup mission.launch.py humans:=true    # with walking humans
-ros2 topic echo /mission_status                             # watch progress (second terminal)
+ros2 launch robot_bringup mission.launch.py humans:=true gui:=false rviz:=false
 ```
-Starts exploration (SLAM + Nav2 + frontier explorer), `doorway_navigator` and `mission_supervisor`:
-1. The robot explores the unknown house; as soon as it enters either Room Alpha or Room Beta, `doorway_navigator` pauses exploration and publishes `/room_alpha/ready` or `/room_beta/ready`.
-2. `mission_supervisor` runs `alpha_cleaning` or `beta_pick_place` (with autonomous visual target discovery enabled), retrying once if it fails, then resumes exploration for the remaining room and rest of the house.
-3. If a task still fails, the supervisor publishes its `/room_alpha/done` or `/room_beta/done` itself so the mission carries on, and records the failure.
-4. Once both rooms and full house exploration complete, `doorway_navigator` drives home. The supervisor publishes `done` (or `done_with_failures`) on `/mission_status`
-   and appends a row to `log/mission_results.csv`: task order, exploration time, each task's result, attempts and time, and total time.
 
-### 5. Running Pieces Separately
-- **Standalone Home World:** `ros2 launch robot_bringup world.launch.py` (or `humans:=false`)
-- **Manual SLAM Mapping:** `ros2 launch robot_bringup slam.launch.py`
-- **Saved-Map Nav2 Navigation:** `ros2 launch robot_bringup nav.launch.py` (add `humans:=true` for walking humans)
-- **Full Autonomous Exploration + Room Task Handoff:**
-  - Terminal 1: `ros2 launch robot_bringup explore.launch.py humans:=false return_home:=false`
-  - Terminal 2: `ros2 run robot_bringup doorway_navigator --ros-args -p wait_for_teammates:=true`
-  - Terminal 3: `ros2 run robot_bringup alpha_cleaning --ros-args -p wait_for_ready:=true`
-  - Terminal 4: `ros2 run robot_bringup beta_pick_place --ros-args -p wait_for_ready:=true`
+---
+
+## 4. Repository Structure
+
+```text
+intelligent-robotics-project/
+├── README.md                          # Main project guide
+├── docs/
+│   └── Project Proposal.md            # Original project proposal
+├── tools/
+│   ├── check-crossing.sh              # Fast headless Gazebo test for hallway pedestrian crossing
+│   └── check_crossing.py              # Crossing test driver & laser-clearance verifier
+├── No human evaluation results/       # Saved multi-run benchmark CSVs (no-human baseline)
+└── src/
+    ├── turtlebot3_manipulation/       # Cloned ROBOTIS Jazzy repo (gitignored)
+    └── robot_bringup/                 # Unified ROS 2 ament_python package
+        ├── config/
+        │   ├── bridge_params.yaml     # Gazebo <-> ROS 2 topic & service bridge mappings
+        │   ├── ros2_controllers.yaml  # arm_controller, gripper_controller & joint_state_broadcaster
+        │   └── slam_toolbox.yaml      # Online async SLAM Toolbox parameters
+        ├── launch/
+        │   ├── mission.launch.py      # MAIN ENTRY POINT: full autonomous mission (SLAM + Nav2 + tasks)
+        │   ├── explore.launch.py      # Live SLAM + Nav2 + frontier explorer (+ pedestrian_guard if humans:=true)
+        │   ├── nav.launch.py          # Nav2 + AMCL navigation on a saved map
+        │   ├── robot_in_home.launch.py# Spawn robot in home.sdf / home_no_humans.sdf / home_tasks.sdf
+        │   ├── simulation.launch.py   # Core Gazebo Harmonic, URDF/Xacro, ros2_control, bridge & initial detach
+        │   ├── slam.launch.py         # Manual teleop SLAM mapping + RViz
+        │   └── world.launch.py        # Standalone home world + /clock bridge
+        ├── maps/                      # Saved SLAM maps (home_map.*, explored_map.*)
+        ├── robot_bringup/             # Python package & registered ROS 2 executables
+        │   ├── mission_supervisor.py  # Orchestrates room tasks, retries, /mission_status & mission_results.csv
+        │   ├── doorway_navigator.py   # RGB floor-colour room detection, passive target discovery & room handoff
+        │   ├── frontier_explorer.py   # Autonomous SLAM frontier exploration (/exploration_pause, /exploration_done)
+        │   ├── alpha_cleaning.py      # Room Alpha visual zone discovery, dirt spawning & vacuum sweeping
+        │   ├── beta_pick_place.py     # Room Beta visual cube/drop discovery, arm grasping & placement
+        │   ├── perception.py          # Pure-Python RGB-D segmentation, 3D back-projection & viewpoint sampling
+        │   ├── pedestrian_node.py     # Real-time LiDAR velocity gatekeeper (/cmd_vel -> /pedestrian_guard/base_cmd)
+        │   ├── pedestrian_guard.py    # 2D scan background subtraction, moving-cluster prediction & lane memory
+        │   ├── crossing_prediction.py # Laser scan cluster segmentation & nearest-neighbour velocity tracking
+        │   ├── save_map.py            # Saves live /map to .pgm + .yaml
+        │   ├── test_robot.py          # Hardware/sensor self-test (6 sensors, base, arm, gripper)
+        │   └── vacuum_demo.py         # Standalone dirt-spawning & vacuum pad demo
+        ├── rviz/
+        │   └── slam.rviz              # RViz2 layout for manual SLAM
+        ├── test/
+        │   ├── test_perception.py     # Unit tests for RGB-D perception & approach-pose selection
+        │   ├── test_pedestrian_guard.py # Unit tests for real-time LiDAR pedestrian avoidance
+        │   └── test_{copyright,flake8,pep257}.py
+        ├── tools/                     # Offline non-ROS CLI scripts
+        │   ├── generate_world.py      # Generates worlds/home.sdf & worlds/home_no_humans.sdf
+        │   ├── make_task_world.py     # Generates worlds/home_tasks.sdf from home_no_humans.sdf
+        │   ├── summarize_alpha_eval.py# Summarises Alpha cleaning evaluation CSV logs
+        │   └── summarize_beta_eval.py # Summarises Beta pick-and-place evaluation CSV logs
+        ├── urdf/
+        │   ├── turtlebot3_manipulation.urdf.xacro         # Master robot Xacro (base + arm + RGB-D + vacuum pad)
+        │   ├── open_manipulator_x.urdf.xacro              # Local OpenManipulator-X Xacro with collision/arm fixes
+        │   ├── turtlebot3_manipulation_gz.xacro           # Gazebo Harmonic sensors, friction, DiffDrive & DetachableJoint
+        │   └── turtlebot3_manipulation.ros2_control.xacro # gz_ros2_control interfaces (Jazzy mimic-joint fix)
+        ├── worlds/
+        │   ├── home.sdf               # Full house: Hall + Alpha + Beta, furniture & 3 walking humans
+        │   ├── home_no_humans.sdf     # Same house without walking humans
+        │   └── home_tasks.sdf         # Stripped-down practice world (walls, floors & Beta cube only)
+        ├── package.xml                # Audited ROS 2 package manifest
+        ├── setup.cfg
+        └── setup.py                   # Installs assets & registers all 9 console_scripts
+```
+
+Runtime directories (`build/`, `install/`, `log/`) are generated by `colcon` / ROS 2 and gitignored.
+
+---
+
+## 5. System Architecture & How It Works
+
+```mermaid
+flowchart TB
+    subgraph Sim["Gazebo Harmonic Simulation"]
+        World["home.sdf / home_no_humans.sdf\n(Hall + Room Alpha + Room Beta + 3 Actors)"]
+        Robot["TurtleBot3 Waffle Pi + OpenManipulator-X\n• 2D GPU LiDAR (/scan)\n• IMU (/imu) & Wheel Odom (/odom, /tf)\n• Front RGB-D (/rgbd_camera/*)\n• Under-chassis vacuum_link\n• DetachableJoint (/beta_pick_item/attach|detach)"]
+        World --- Robot
+    end
+
+    Bridge["ros_gz_bridge + gz_ros2_control"]
+    Guard["pedestrian_guard (when humans:=true)\nReal-time /scan + /odom velocity gatekeeper\n/cmd_vel -> /pedestrian_guard/base_cmd"]
+
+    subgraph Nav["Mapping & Navigation"]
+        SLAM["slam_toolbox\n(/map, map -> odom)"]
+        Nav2["Nav2 Stack\n(controller, planner, collision_monitor, bt_navigator)"]
+        Explorer["frontier_explorer"]
+    end
+
+    subgraph Mission["Mission Control & Tasks"]
+        Doorway["doorway_navigator\n(RGB floor detection + passive perception)"]
+        Supervisor["mission_supervisor\n(/mission_status, retries, mission_results.csv)"]
+        Alpha["alpha_cleaning\n(RGB-D zone discovery + vacuum sweep)"]
+        Beta["beta_pick_place\n(RGB-D cube/drop discovery + arm pick/place)"]
+    end
+
+    Robot <--> Bridge
+    Bridge <--> SLAM
+    Bridge <--> Nav2
+    Bridge <--> Doorway
+    Nav2 -->|"/cmd_vel"| Guard
+    Alpha -->|"/cmd_vel"| Guard
+    Beta -->|"/cmd_vel"| Guard
+    Guard -->|"/pedestrian_guard/base_cmd"| Bridge
+    SLAM --> Nav2
+    Nav2 <--> Explorer
+    Doorway <--> Explorer
+    Doorway -->|"/room_alpha/ready, /room_beta/ready"| Supervisor
+    Supervisor --> Alpha
+    Supervisor --> Beta
+```
+
+### Full Mission Flow (`mission.launch.py`)
+1. **Live Exploration & Room Detection:** `frontier_explorer` explores the unknown house using SLAM and Nav2 while `doorway_navigator` monitors the front RGB-D camera for room floor colours (**yellow** = Room Alpha, **mint/green** = Room Beta) and passively maps visible task targets.
+2. **Interleaved Task Execution:** As soon as the robot enters either Room Alpha or Room Beta, `doorway_navigator` pauses exploration (`/exploration_pause`) and latches `/room_alpha/ready` or `/room_beta/ready`. `mission_supervisor` spawns the corresponding task node (`alpha_cleaning` or `beta_pick_place`) with `use_sim_time:=true` and `discover_targets:=true`, retrying once on failure.
+3. **Completion & Return Home:** Once a room task publishes `/room_<name>/done`, exploration resumes until the second room is completed and the house is fully mapped (`/exploration_done`). `doorway_navigator` then drives back to the home corner `(0.5, 0.5)` in map frame, and `mission_supervisor` publishes `done` (or `done_with_failures`) on `/mission_status` and appends a summary row to `log/mission_results.csv`.
+
+### Real-Time LiDAR Pedestrian Avoidance (`pedestrian_guard`)
+When `humans:=true`, `robot_in_home.launch.py` launches `pedestrian_guard` (`pedestrian_node.py`) and remaps `ros_gz_bridge` from `/cmd_vel` to `/pedestrian_guard/base_cmd`. Because all motion commands (both Nav2 and direct closed-loop task controllers) funnel through this single chokepoint:
+- It operates **purely from live `/scan` and `/odom`** (no prior knowledge of world files or scripted paths).
+- Filters robot-body and lifted-arm self-hits (`< 0.26 m`, matching Nav2's `obstacle_min_range`).
+- Clusters 2D scan returns and performs static-cell background subtraction so walkers next to walls or furniture are not merged into static clusters.
+- Tracks moving clusters (`0.14–1.8 m/s`), predicts a `2.8 s` constant-velocity horizon against the robot's commanded arc (`0.76 m` clearance), and keeps a `2.0 s` walking-lane memory to handle brief occlusions.
+- When a collision risk is detected, zeroes `linear.x` (while preserving `angular.z` for in-place turns) and holds for `0.65 s` — unless continuing forward actively *increases* clearance (allowing the robot to exit a crossing cleanly).
+
+### Robot Hardware & Gazebo Configuration Highlights
+- **Composite URDF (`turtlebot3_manipulation.urdf.xacro`):** Combines ROBOTIS Waffle Pi + local `open_manipulator_x.urdf.xacro`, front `rgbd_camera_link` (`xyz="0.073 0.0 0.084"`), and visual-only under-chassis `vacuum_link` (`0.16 × 0.16 × 0.006 m` cyan pad at `xyz="-0.040 0.0 -0.005"`, no collision geometry so it never drags).
+- **ROS 2 Jazzy Mimic Joint Fix (`turtlebot3_manipulation.ros2_control.xacro`):** `gripper_right_joint` mirrors `gripper_left_joint` with `<state_interface>` only (no `<command_interface>`), preventing Jazzy `ros2_control` startup aborts.
+- **Controller Spawner Timeouts (`simulation.launch.py`):** Uses `--switch-timeout 30.0` so integrated GPUs / WSL2 have time to compile Ogre2 shaders without controller activation timeouts.
+- **Arm/Cube LiDAR Clearance:** Nav2 (`explore.launch.py`) sets `raytrace_min_range: 0.26` and `obstacle_min_range: 0.26`, and `beta_pick_place` lifts the cube in `CARRY_POSE` (`z ≈ 0.23 m`) well above the `z = 0.132 m` LiDAR plane so the carried cube never creates phantom obstacles.
+
+### Room Tasks & Autonomous Perception
+- **Room Alpha Vacuum Cleaning (`alpha_cleaning.py` + `perception.py`):** Visually detects the slate-blue cleaning zone via RGB-D depth back-projection, clamps nominal bounds (`2.29 × 1.57 m`) to free `/map` space, spawns a grid of visual dirt discs via `/world/empty/create`, executes a lawnmower sweep, and deletes each dirt disc via `/world/empty/remove` as `vacuum_link` passes over it. Logs coverage & dirt-removal metrics to `log/alpha_cleaning_eval.csv`.
+- **Room Beta Pick-and-Place (`beta_pick_place.py` + `perception.py`):** Visually detects the orange cube and magenta drop spot via RGB-D, computes collision-free approach poses from `/map`, refines alignment with camera visual servoing, grasps and attaches the cube via Gazebo's `DetachableJoint` (`/beta_pick_item/attach`), carries it in high `CARRY_POSE`, compensates for the exact held gripper offset so the cube lands centred on the drop spot, settles the arm to zero velocity, and detaches (`/beta_pick_item/detach`). Logs separate pickup and placement distance errors (against read-only Gazebo ground truth `/eval/gz_dynamic_poses`) to `log/beta_pick_place_eval.csv`.
+
+---
+
+## 6. World Layout, Coordinates & Regenerating Worlds
+
+World origin `(0, 0)` is the bottom-left outer corner (`x` east, `y` north, in metres). The robot spawns at `(19.21, 0.79)` facing east, so:
+
+$$\text{map / odom}(x, y) = \text{world}(x, y) - (19.21,\ 0.79)$$
+
+| Feature | World `(x, y)` m | Map / Odom `(x, y)` m | Notes |
+| :--- | :--- | :--- | :--- |
+| **Robot spawn** | `(19.21, 0.79)` | `(0.00, 0.00)` | Bottom-right of Hall, faces east |
+| **Door Alpha** | `(4.60, 7.00)` | `(-14.61, 6.21)` | Gap `x ∈ [4.0, 5.2]` into Room Alpha (yellow floor, `x 0–10, y 7–12`) |
+| **Door Beta** | `(15.40, 7.00)` | `(-3.81, 6.21)` | Gap `x ∈ [14.8, 16.0]` into Room Beta (mint floor, `x 10–20, y 7–12`) |
+| **Alpha clean zone** | centre `(6.79, 9.14)` | centre `(-12.42, 8.35)` | `2.29 × 1.57 m` slate-blue patch (`x 5.65–7.94, y 8.36–9.93`) |
+| **Beta pick item** | `(12.86, 8.21)` | `(-6.35, 7.42)` | `0.15 m` orange cube (`0.2 kg`, model `beta_pick_item`) |
+| **Beta drop spot** | `(18.98, 9.30)` | `(-0.23, 8.51)` | `0.54 × 0.54 m` magenta square |
+| **`human_alpha`** | `(4.70, 8.35) ↔ (4.70, 10.85)` | — | 4 s/leg; crosses approach between Door Alpha and clean zone |
+| **`human_beta`** | `(15.20, 10.90) ↔ (15.20, 8.30)` | — | 4 s/leg; crosses central corridor between cube and drop spot |
+| **`human_hall`** | `(7.21, 6.29) ↔ (7.21, 3.00)` | — | 4 s/leg; crosses main east–west Hall corridor |
+
+### Editing & Regenerating Worlds
+Always edit [src/robot_bringup/tools/generate_world.py](src/robot_bringup/tools/generate_world.py) (never hand-edit the `.sdf` files), then regenerate all three worlds:
+
+```bash
+python3 src/robot_bringup/tools/generate_world.py   # writes worlds/home.sdf & worlds/home_no_humans.sdf
+python3 src/robot_bringup/tools/make_task_world.py  # writes worlds/home_tasks.sdf from home_no_humans.sdf
+```
+
+---
+
+## 7. Running Individual Components, Evaluation & Tests
+
+### Other Launch Files
+
+| Command | Purpose |
+| :--- | :--- |
+| `ros2 launch robot_bringup explore.launch.py humans:=true` | Live SLAM + Nav2 + autonomous frontier exploration (with `pedestrian_guard` when `humans:=true`). |
+| `ros2 launch robot_bringup nav.launch.py humans:=true` | Nav2 + AMCL on the saved `maps/home_map.yaml`. |
+| `ros2 launch robot_bringup robot_in_home.launch.py world:=home_tasks.sdf` | Stripped-down practice world (walls, floors & Beta cube only; no furniture/humans). Add `start_rviz:=true` for RViz. |
+| `ros2 launch robot_bringup slam.launch.py` | Manual teleop SLAM mapping + RViz (`rviz/slam.rviz`). |
+| `ros2 launch robot_bringup simulation.launch.py` | Empty Gazebo world + robot + controllers (for `test_robot` / `vacuum_demo`). |
+| `ros2 launch robot_bringup world.launch.py` | Standalone home world + `/clock` bridge (no robot). |
+
+### Standalone Nodes & Utilities
+
+```bash
+# Keyboard teleop (click inside terminal: i/k/,/j/l)
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p speed:=0.15 -p turn:=0.3
+
+# Hardware & sensor self-test (launch simulation.launch.py first)
+ros2 run robot_bringup test_robot
+
+# Standalone dirt-hoovering demo (launch simulation.launch.py first)
+ros2 run robot_bringup vacuum_demo
+
+# Save live SLAM /map to maps/explored_map.{pgm,yaml}
+ros2 run robot_bringup save_map src/robot_bringup/maps/explored_map
+
+# Run Alpha or Beta task standalone (e.g. alongside nav.launch.py or world:=home_tasks.sdf)
+ros2 run robot_bringup alpha_cleaning --ros-args -p use_sim_time:=true -p scenario:=standalone
+ros2 run robot_bringup beta_pick_place --ros-args -p use_sim_time:=true -p scenario:=standalone
+```
+
+> Both `alpha_cleaning` and `beta_pick_place` support `-p discover_targets:=true|false`, `-p wait_for_ready:=true|false`, and `-p scenario:=<tag>`.
+
+### Tests & Evaluation Summaries
+
+```bash
+# Unit tests (perception + real-time LiDAR pedestrian guard)
+PYTHONPATH=src/robot_bringup pytest -v \
+  src/robot_bringup/test/test_pedestrian_guard.py \
+  src/robot_bringup/test/test_perception.py
+
+# Fast headless Gazebo regression test for crossing human_hall twice
+bash tools/check-crossing.sh
+
+# Offline evaluation CSV summaries (written to log/ during runs)
+python3 src/robot_bringup/tools/summarize_alpha_eval.py log/alpha_cleaning_eval.csv --by-scenario
+python3 src/robot_bringup/tools/summarize_beta_eval.py  log/beta_pick_place_eval.csv --by-scenario
+```
+
+Mission-level summaries (task order, exploration time, Alpha/Beta success, attempts, and total duration) are appended to `log/mission_results.csv`.
+
+---
+
+## 8. Key ROS 2 Topics, Actions & Services
+
+| Interface | Type | Role |
+| :--- | :--- | :--- |
+| `/cmd_vel` | `geometry_msgs/msg/Twist` | Base velocity commands (gated via `/pedestrian_guard/base_cmd` when `humans:=true`) |
+| `/odom`, `/tf`, `/clock` | `Odometry`, `TFMessage`, `Clock` | Wheel odometry, transforms, and simulation clock |
+| `/scan`, `/imu` | `LaserScan`, `Imu` | 2D GPU LiDAR (720 pts, 10 m) and 100 Hz IMU |
+| `/rgbd_camera/{image,depth_image,camera_info,points}` | `Image`, `CameraInfo`, `PointCloud2` | Front RGB-D camera for room floors and target discovery |
+| `/arm_controller/follow_joint_trajectory` | `FollowJointTrajectory` action | 4-DOF OpenManipulator-X arm (`joint1`–`joint4`) |
+| `/gripper_controller/gripper_cmd` | `GripperCommand` action | Parallel-jaw gripper (`+0.018` open, `-0.005` close) |
+| `/world/empty/create`, `/world/empty/remove` | `SpawnEntity`, `DeleteEntity` services | Spawn and hoover Alpha dirt discs in Gazebo |
+| `/beta_pick_item/attach`, `/beta_pick_item/detach` | `std_msgs/msg/Empty` | Gazebo `DetachableJoint` grasp/release for the Beta cube |
+| `/exploration_pause`, `/exploration_done` | `std_msgs/msg/Bool` | Pause/resume frontier exploration and signal map completion |
+| `/room_alpha/{ready,done}`, `/room_beta/{ready,done}` | `std_msgs/msg/Bool` (`TRANSIENT_LOCAL`) | Room task handoff flags between `doorway_navigator` and `mission_supervisor` |
+| `/mission_status` | `std_msgs/msg/String` (`TRANSIENT_LOCAL`) | Live stage (`exploring`, `cleaning_alpha`, `beta_pick_place`, `finishing_map`, `returning_home`, `done`) |
+| `/eval/gz_dynamic_poses` | `tf2_msgs/msg/TFMessage` | Read-only Gazebo ground-truth poses used strictly for offline/post-trial accuracy metrics |
+
+---
+
+## 9. Troubleshooting & Performance Tips
+
+- **`Detected jump back in time`, `[NO DATA YET]`, or Nav2 never becomes active:**
+  An old Gazebo or bridge process is still running in the background and publishing a second `/clock`. Stop everything and verify `/clock` has 0 publishers before relaunching:
+  ```bash
+  pkill -9 -f "gz sim"; pkill -9 -f "parameter_bridge"; pkill -9 -f "/opt/ros/jazzy"
+  ros2 daemon stop
+  ros2 topic info /clock --no-daemon   # should show 1 publisher once launched
+  ```
+- **Simulation feels slow on laptops / WSL2 (RTF ~25–40%):**
+  GPU LiDAR + RGB-D Ogre2 rendering typically runs below real time on integrated graphics. This is normal — controllers and timeouts use simulation time. If Gazebo is black or extremely slow (`< 5%` RTF), run `glxinfo -B | grep renderer`; if it says `llvmpipe`, update your Windows GPU driver and run `wsl --update` / `wsl --shutdown`. You can also launch with `gui:=false` or `rviz:=false` to save GPU load.
+- **Simulation fails to render on a macOS UTM Virtual Machine (Ogre2 unsupported):**
+  In [src/robot_bringup/urdf/turtlebot3_manipulation_gz.xacro](src/robot_bringup/urdf/turtlebot3_manipulation_gz.xacro), change `<render_engine>ogre2</render_engine>` to `<render_engine>ogre</render_engine>`.
+- **`file not found` after adding a new launch file or world:**
+  Re-run `colcon build --symlink-install --packages-select robot_bringup` and `source install/setup.bash`.
+- **Quick health checks while running:**
+  ```bash
+  ros2 topic info /clock --no-daemon     # Publisher count must be 1
+  ros2 topic hz /scan                    # ~10-15 Hz LiDAR
+  ros2 control list_controllers          # joint_state_broadcaster, arm_controller, gripper_controller active
+  ros2 topic echo /mission_status        # current mission phase
+  ```
