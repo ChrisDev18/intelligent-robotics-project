@@ -97,18 +97,13 @@ class PedestrianGuard:
             return pose.project(speed*t, 0.0)
         return pose.project(speed*math.sin(turn*t)/turn, speed*(1-math.cos(turn*t))/turn)
 
-    def should_yield(self, pose, speed, turn, now, explained=None):
+    def should_yield(self, pose, speed, turn, now):
         if self.stamp is None or not 0 <= now-self.stamp <= 0.45:
             return True
         risk = False
         sample_dt = 0.1
         steps = round(self.horizon/sample_dt)
         for x, y, vx, vy, ts, _ in self.moving(now):
-            # A scripted walker that agrees with current laser observations is
-            # checked against its turn-aware model instead of a straight-line
-            # extrapolation through both turns of its short aisle.
-            if explained is not None and explained(x, y, ts):
-                continue
             # Compare stopping here with following the *requested* arc. Allow an
             # outward motion when already on the crossing and leaving is safer.
             moving_min = math.inf
@@ -130,8 +125,6 @@ class PedestrianGuard:
                 if now-seen > 2.0:
                     continue
                 centre = ((ix+0.5)*self.resolution, (iy+0.5)*self.resolution)
-                if explained is not None and explained(*centre, seen):
-                    continue
                 before = math.dist(centre, (pose.x, pose.y))
                 after = math.dist(centre, end)
                 if after < 0.62 and after < before-0.015:

@@ -28,17 +28,13 @@ def _robot(context, *args, **kwargs):
     world = os.path.join(pkg_share, 'worlds', world_name)
     bringup = os.path.join(pkg_share, 'launch', 'simulation.launch.py')
     # simulation.launch.py passes `world` into gz_args, so "-s" starts only the server.
-    guarded = (humans and world_name == 'home.sdf' and
+    guarded = (humans and
                LaunchConfiguration('guard_walkers').perform(context).lower() in ('true', '1', 'yes'))
     guard = [Node(
         package='robot_bringup',
         executable='pedestrian_guard',
         output='screen',
-        parameters=[{
-            'use_sim_time': True,
-            'spawn_x': float(LaunchConfiguration('x_pose').perform(context)),
-            'spawn_y': float(LaunchConfiguration('y_pose').perform(context)),
-        }],
+        parameters=[{'use_sim_time': True}],
     )] if guarded else []
     return guard + [IncludeLaunchDescription(
         PythonLaunchDescriptionSource(bringup),

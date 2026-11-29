@@ -19,7 +19,7 @@ from launch.actions import (DeclareLaunchArgument, GroupAction, IncludeLaunchDes
                             TimerAction)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration, PythonExpression
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node, SetParameter
 from launch_ros.parameter_descriptions import ParameterValue
 from nav2_common.launch import RewrittenYaml
@@ -70,9 +70,7 @@ def generate_launch_description():
     nav_nodes = [
         ('nav2_controller', 'controller_server', [('cmd_vel', 'cmd_vel_nav')]),
         ('nav2_smoother', 'smoother_server', []),
-        ('nav2_planner', 'planner_server', [('/map', PythonExpression([
-            "'/pedestrian_guard/planning_map' if '", LaunchConfiguration('humans'),
-            "'.lower() in ('true','1','yes') else '/map'"]))]),
+        ('nav2_planner', 'planner_server', []),
         ('nav2_behaviors', 'behavior_server', [('cmd_vel', 'cmd_vel_nav')]),
         ('nav2_velocity_smoother', 'velocity_smoother', [('cmd_vel', 'cmd_vel_nav')]),
         ('nav2_collision_monitor', 'collision_monitor', []),
