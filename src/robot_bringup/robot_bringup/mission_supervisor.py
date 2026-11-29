@@ -128,7 +128,9 @@ class MissionSupervisor(Node):
             self.get_logger().info(f'{task["label"]}: attempt {attempt}/{self.max_attempts}')
             cmd = [
                 'ros2', 'run', 'robot_bringup', task['executable'],
-                '--ros-args', '-p', f'discover_targets:={str(self.discover_targets).lower()}',
+                '--ros-args',
+                '-p', 'use_sim_time:=true',
+                '-p', f'discover_targets:={str(self.discover_targets).lower()}',
             ]
             try:
                 ok = subprocess.run(cmd, timeout=self.task_timeout).returncode == 0

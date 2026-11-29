@@ -858,10 +858,17 @@ class BetaPickAndPlace(Node):
         obstacle_guard: bool = True,
     ) -> bool:
         """Drive smoothly to (target_x, target_y, target_yaw) using /cmd_vel and get_pose()."""
-        start = time.time()
+        deadline_ns = None
+        wall_deadline = time.monotonic() + max(600.0, timeout_sec * 15.0)
         phase = 'ROTATE_TO_GOAL'
 
-        while rclpy.ok() and (time.time() - start) < timeout_sec:
+        while rclpy.ok() and time.monotonic() < wall_deadline:
+            now_ns = self.get_clock().now().nanoseconds
+            if now_ns > 0:
+                if deadline_ns is None:
+                    deadline_ns = now_ns + int(timeout_sec * 1e9)
+                elif now_ns >= deadline_ns:
+                    break
             rclpy.spin_once(self, timeout_sec=0.02)
             pose = self.get_pose()
             if pose is None:
