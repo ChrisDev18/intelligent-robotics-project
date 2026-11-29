@@ -50,6 +50,7 @@ def generate_launch_description():
     robot = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(pkg, 'launch', 'robot_in_home.launch.py')),
         launch_arguments={'humans': LaunchConfiguration('humans'),
+                          'guard_walkers': LaunchConfiguration('humans'),
                           'gui': LaunchConfiguration('gui')}.items(),
     )
 

@@ -124,6 +124,7 @@ def generate_launch_description():
     start_bridge = Node(
         package='ros_gz_bridge',
         executable='parameter_bridge',
+        remappings=[('/cmd_vel', LaunchConfiguration('base_command', default='/cmd_vel'))],
         parameters=[
             {'config_file': bridge_config},
             {'use_sim_time': use_sim_time},

@@ -17,6 +17,7 @@ from launch.actions import (DeclareLaunchArgument, ExecuteProcess,
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
 
 
 def _robot(context, *args, **kwargs):
@@ -27,10 +28,19 @@ def _robot(context, *args, **kwargs):
     world = os.path.join(pkg_share, 'worlds', world_name)
     bringup = os.path.join(pkg_share, 'launch', 'simulation.launch.py')
     # simulation.launch.py passes `world` into gz_args, so "-s" starts only the server.
-    return [IncludeLaunchDescription(
+    guarded = (humans and
+               LaunchConfiguration('guard_walkers').perform(context).lower() in ('true', '1', 'yes'))
+    guard = [Node(
+        package='robot_bringup',
+        executable='pedestrian_guard',
+        output='screen',
+        parameters=[{'use_sim_time': True}],
+    )] if guarded else []
+    return guard + [IncludeLaunchDescription(
         PythonLaunchDescriptionSource(bringup),
         launch_arguments={
             'world': f'{world} -s',
+            'base_command': '/pedestrian_guard/base_cmd' if guarded else '/cmd_vel',
             'x_pose': LaunchConfiguration('x_pose').perform(context),
             'y_pose': LaunchConfiguration('y_pose').perform(context),
             'start_rviz': LaunchConfiguration('start_rviz').perform(context),
@@ -42,6 +52,7 @@ def generate_launch_description():
     gui = ExecuteProcess(cmd=['gz', 'sim', '-g'], output='screen',
                          condition=IfCondition(LaunchConfiguration('gui')))
     return LaunchDescription([
+        DeclareLaunchArgument('guard_walkers', default_value='false'),
         DeclareLaunchArgument('humans', default_value='true'),
         DeclareLaunchArgument('world', default_value='',
                               description='World file in robot_bringup/worlds; overrides humans'),

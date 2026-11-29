@@ -37,6 +37,7 @@ setup(
             'doorway_navigator = robot_bringup.doorway_navigator:main',
             'frontier_explorer = robot_bringup.frontier_explorer:main',
             'mission_supervisor = robot_bringup.mission_supervisor:main',
+            'pedestrian_guard = robot_bringup.pedestrian_node:main',
             'save_map = robot_bringup.save_map:main',
             'test_robot = robot_bringup.test_robot:main',
             'vacuum_demo = robot_bringup.vacuum_demo:main',
