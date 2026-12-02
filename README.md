@@ -4,6 +4,8 @@ A **ROS 2 Jazzy** and **Gazebo Harmonic** simulation of a **TurtleBot3 Manipulat
 
 > For original project objectives and background, see [docs/Project Proposal.md](docs/Project%20Proposal.md).
 
+> **Quick links:** [Results](#10-results) · [Demo video](#11-demo-video) · [Team](#12-team--contributions)
+
 ---
 
 ## 1. System Requirements
@@ -154,7 +156,10 @@ intelligent-robotics-project/
 ├── tools/
 │   ├── check-crossing.sh              # Fast headless Gazebo test for hallway pedestrian crossing
 │   └── check_crossing.py              # Crossing test driver & laser-clearance verifier
-├── No human evaluation results/       # Saved multi-run benchmark CSVs (no-human baseline)
+├── results/
+│   ├── no_humans/                     # 3 benchmark runs without people (CSV logs per run)
+│   ├── with_humans/                   # 3 runs with walking people (CSV + chart)
+│   └── demo/robot_mission_8x.mp4      # Full mission demo, 8x speed
 └── src/
     ├── turtlebot3_manipulation/       # Cloned ROBOTIS Jazzy repo (gitignored)
     └── robot_bringup/                 # Unified ROS 2 ament_python package
@@ -404,3 +409,57 @@ Mission-level summaries (task order, exploration time, Alpha/Beta success, attem
   ros2 control list_controllers          # joint_state_broadcaster, arm_controller, gripper_controller active
   ros2 topic echo /mission_status        # current mission phase
   ```
+
+---
+
+## 10. Results
+
+All runs: full autonomous mission from one launch command (explore, find both rooms, clean Alpha, pick and place in Beta, return home), Gazebo simulation on a laptop.
+
+### Without people (3 runs)
+
+| Measure | Run 1 | Run 2 | Run 3 | Average | ± SD |
+| --- | --- | --- | --- | --- | --- |
+| Mission completed | Yes | Yes | Yes | 3 of 3 | – |
+| Exploration time (s) | 197.4 | 302.3 | 289.7 | 263.1 | ± 57.3 |
+| Alpha task time (s) | 177.6 | 160.6 | 151.2 | 163.1 | ± 13.4 |
+| Dirt collected | 7/9 | 7/9 | 6/9 | 20/27 (74.1%) | ± 6.4% |
+| Beta task time (s) | 179.1 | 147.5 | 131.5 | 152.7 | ± 24.2 |
+| Pick error (mm) | 21.0 | 19.9 | 19.1 | 20.0 | ± 1.0 |
+| Placement error (mm) | 13.3 | 16.2 | 14.0 | 14.5 | ± 1.5 |
+| End-to-end time (s) | 700 | 816 | 746 | 754 | ± 58.4 |
+
+± SD = sample standard deviation across the 3 runs. Logs: [results/no_humans/](results/no_humans/).
+
+### With three walking people (3 runs)
+
+| Measure | Run 1 | Run 2 | Run 3 | Average | Without people |
+| --- | --- | --- | --- | --- | --- |
+| Mission completed | Yes | Yes | Yes | 3 of 3 | 3 of 3 |
+| Exploration time (s) | 365.8 | 667.4 | 1,094.2 | 709.1 | 263.1 |
+| Alpha task time (s) | 154.6 | 161.0 | 146.3 | 154.0 | 163.1 |
+| Beta task time (s) | 128.6 | 125.0 | 118.8 | 124.1 | 152.7 |
+| Whole mission (s) | 836 | 1,130 | 1,542 | 1,169.3 | 754.0 |
+
+With people the whole mission took 55% longer on average. People and the pedestrian guard were switched on together, and exploration time includes the room tasks, so the waiting time for people cannot be separated out. Data: [results/with_humans/](results/with_humans/).
+
+Pick and placement errors come from the robot's own pose estimate. In a separate check against Gazebo's ground truth, the cube landed 1.1 cm from the centre of the drop spot.
+
+---
+
+## 11. Demo Video
+
+[results/demo/robot_mission_8x.mp4](results/demo/robot_mission_8x.mp4): one full mission with Gazebo and RViz side by side, at 8x speed.
+
+---
+
+## 12. Team & Contributions
+
+| Member | Contribution |
+| --- | --- |
+| Shubham Worlikar | Integration lead: home world, SLAM mapping, Nav2 and frontier exploration; mission supervisor; end-to-end fixes and full-system tests |
+| Ethan Katz | Robot and sensors in Gazebo; Beta pick and place; RGB-D object discovery; vacuum demo; merged the human-avoidance code; README |
+| Tanush Karandikar | RGB room detection, doorway navigation and room hand-off; SLAM tuning; world sensors |
+| Chris Wilson | ROS 2 package structure; Alpha cleaning (coverage lanes and dirt pickup); README and troubleshooting guide |
+| Ruiheng Guo | Evaluation: 3 full test runs without people, with mission, cleaning and pick-and-place results |
+| Baitong Hou | Human avoidance (pedestrian guard, crossing prediction, pedestrian map); 3 runs with people; demo video and results chart |
