@@ -1,0 +1,7 @@
+samples: 823  duration: 444 s
+Absolute Trajectory Error RMSE (m), raw: 0.065
+Absolute Trajectory Error RMSE (m), SE(2)-aligned: 0.055
+Maximum Position Error (m): 0.134  (mean 0.052)
+Final Return-to-Home Drift (m): 0.021
+Final SLAM-vs-truth error (m): 0.040
+Odometry-only ATE RMSE (m), SE(2)-aligned: 0.019
