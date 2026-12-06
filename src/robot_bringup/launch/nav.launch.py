@@ -1,4 +1,4 @@
-"""Phase 4: navigate the home world with Nav2 on the saved SLAM map.
+"""Navigate the home world with Nav2 on the saved SLAM map.
 
     ros2 launch robot_bringup nav.launch.py                 # no humans (first tests)
     ros2 launch robot_bringup nav.launch.py humans:=true    # with walking humans

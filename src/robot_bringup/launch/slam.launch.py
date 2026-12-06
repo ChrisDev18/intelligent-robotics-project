@@ -1,4 +1,4 @@
-"""Phase 3: build a map of the home world with slam_toolbox.
+"""Build a map of the home world with slam_toolbox.
 
     ros2 launch robot_bringup slam.launch.py
 

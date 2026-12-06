@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase D: Room Beta Pick and Place Task Node.
+"""Room Beta Pick and Place Task Node.
 
 Supports two targeting modes selectable via parameter `discover_targets`:
 1. Autonomous Discovery Mode (`discover_targets:=true`, used by mission.launch.py):

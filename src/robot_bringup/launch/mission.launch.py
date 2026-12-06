@@ -1,4 +1,4 @@
-"""Full autonomous mission in one command.
+"""Run the whole mission autonomously.
 
     ros2 launch robot_bringup mission.launch.py                  # no humans
     ros2 launch robot_bringup mission.launch.py humans:=true     # with walking humans

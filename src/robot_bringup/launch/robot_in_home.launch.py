@@ -1,4 +1,4 @@
-"""Spawn the TurtleBot3 Manipulation robot (robot_bringup) in the home world.
+"""Spawn the robot in the home world.
 
     ros2 launch robot_bringup robot_in_home.launch.py                  # with walking humans
     ros2 launch robot_bringup robot_in_home.launch.py humans:=false    # no humans (for SLAM)

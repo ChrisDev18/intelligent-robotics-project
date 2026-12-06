@@ -1,4 +1,4 @@
-"""Phase A: the robot explores the unknown home world by itself.
+"""Explore the unknown home world autonomously.
 
     ros2 launch robot_bringup explore.launch.py                 # no humans (start here)
     ros2 launch robot_bringup explore.launch.py humans:=true    # with walking humans

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase E: mission supervisor for the full autonomous run.
+"""Mission supervisor for the full autonomous run.
 
 Supports both interleaved room-discovery execution (Room Alpha or Room Beta in
 whichever order the robot enters them first) and sequential execution:
